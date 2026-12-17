@@ -1,0 +1,51 @@
+name: Fetch photos 2
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/fetch2.yml']
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download photos
+        run: |
+          pip install pillow -q
+          cat > f.py <<'PY'
+          import json, os, urllib.request, urllib.parse, re, io
+          from PIL import Image
+          UA={'User-Agent':'syriana-demo-photos2/1.0 (github actions)'}
+          Q=['baklava dessert', 'knafeh', 'kunafeh', 'maamoul cookies', 'middle eastern sweets', 'arabic sweets', 'turkish delight', 'chocolate box', 'lebanese mezze', 'hummus', 'kibbe', 'turkish coffee', 'coffee cup', 'baby shoes', 'newborn', 'baby gift', 'satin pajamas', 'nightgown', 'silk robe', 'sim card', 'prepaid card', 'mosaic box', 'inlaid wood box', 'fragrance', 'gift bag', 'hands holding gift', 'gift surprise', 'courier', 'appliance store', 'mobile phone shop', 'jewelry box', 'bride bouquet', 'graduation', 'gold necklace', 'dates fruit', 'pistachio']
+          os.makedirs('photos2',exist_ok=True); idx=[]
+          for q in Q:
+            slug=re.sub(r'[^a-z0-9]+','-',q.lower()).strip('-')
+            url='https://api.openverse.org/v1/images/?page_size=20&license_type=commercial&category=photograph&size=large&q='+urllib.parse.quote(q)
+            try: d=json.load(urllib.request.urlopen(urllib.request.Request(url,headers=UA),timeout=40))
+            except Exception as e: print('ERR',q,e); continue
+            n=0
+            for r in d.get('results',[]):
+              if n>=6: break
+              src=r.get('url')
+              if not src: continue
+              fn=f'photos2/{slug}-{n:02d}.jpg'
+              try:
+                b=urllib.request.urlopen(urllib.request.Request(src,headers=UA),timeout=40).read()
+                im=Image.open(io.BytesIO(b)).convert('RGB')
+                if min(im.size)<500: continue
+                im.thumbnail((900,900)); im.save(fn,quality=82); n+=1
+                idx.append({'file':fn,'q':q,'title':r.get('title'),'creator':r.get('creator'),'license':r.get('license'),'src':r.get('foreign_landing_url')})
+              except Exception as e: print('IMGERR',q,e)
+            print(q,n)
+          json.dump(idx,open('photos2/index.json','w'),indent=1)
+          PY
+          python3 f.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add photos2
+          git commit -m "photos2" || true
+          git push
+
