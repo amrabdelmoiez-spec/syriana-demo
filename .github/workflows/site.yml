@@ -1,0 +1,33 @@
+name: Deploy demo site
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/site.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build site
+        run: |
+          mkdir site
+          for z in web/*.zip; do unzip -q -o "$z" -d site; done
+          touch site/.nojekyll
+          ls site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: dep
+        uses: actions/deploy-pages@v4
